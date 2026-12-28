@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+venv/
+.venv/
+
+# Segreti: mai nel repository
+.env
+keys/
+*.key
+
+# Immagini, eventi e dati generati durante l'esecuzione
+frames/
+frames_encrypted/
+logs/
+*.enc
+server/received_logs/
+server/received_images/
+server/hash_chain.json*
+
+# Modello YOLO (scaricato al primo avvio)
+*.pt
+
+# macOS / editor
+.DS_Store
+.vscode/
+.idea/

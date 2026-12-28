@@ -1,0 +1,7 @@
+# Bastano queste per eseguire i test (niente OpenCV, YOLO o MySQL in esecuzione)
+cryptography
+flask>=3.1
+requests
+mysql-connector-python
+python-dotenv
+pytest

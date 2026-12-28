@@ -1,0 +1,7 @@
+opencv-python
+cryptography
+flask>=3.1
+requests
+ultralytics
+mysql-connector-python
+python-dotenv
