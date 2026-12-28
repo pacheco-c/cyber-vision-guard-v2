@@ -85,13 +85,4 @@
 - Rimossi i file modello duplicati/inutilizzati: src/yolov8n.pt (copia ridondante del modello in root) e models/haarcascade_fullbody.xml (residuo del prototipo pre-YOLO, non più referenziato).
 - Rimosso src/security/test_decrypt.py: script di debug non funzionante spacciato per test (path hardcoded a un file di log inesistente), la cui logica utile è già coperta correttamente da decryptor.py:decifra_evento().
 
-28 Dicembre 2026
 
-- Avviato un nuovo repository con i soli file sorgente. Chiavi, immagini, eventi e modello YOLO restano fuori da Git.
-- Corretto un errore di progettazione: lo SHA256 chiamato "firma digitale" non autenticava nulla, perché chiunque può ricalcolarlo. Ora l'autenticità è verificata con l'HMAC già incluso in Fernet.
-- Hash chain calcolata con HMAC-SHA256 e chiave dedicata. Corretta la verifica, che non controllava l'ultimo blocco.
-- La dashboard confronta ogni riga di MySQL con la catena e segnala quelle modificate.
-- Server: verifica dei dati prima di salvarli, nomi dei file generati dal server, rifiuto degli eventi duplicati, limite di dimensione, errori segnalati al client (prima rispondeva "ok" anche se il salvataggio falliva).
-- Client: lo screenshot è l'ultimo frame con la persona visibile (prima veniva scattato quando era già uscita) e non viene più scritto in chiaro su disco.
-- Librerie della dashboard servite in locale invece che da CDN.
-- Aggiunti test automatici (pytest) e licenza.

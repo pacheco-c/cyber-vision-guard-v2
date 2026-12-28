@@ -1,131 +1,117 @@
 # Cyber-Vision Guard
 
-Sistema di sorveglianza locale che rileva le persone tramite webcam, cifra
-ogni evento con il suo screenshot, lo invia a un server Flask che ne verifica
-l'autenticità, lo salva su MySQL e lo mostra in una dashboard web.
+Sistema di sorveglianza AI-secure locale: rileva movimento e persone via
+webcam, cifra e autentica ogni evento rilevato, lo invia a un
+server Flask locale che ne verifica l'integrità tramite una catena di
+hash, lo salva su MySQL e lo espone su una dashboard web con grafico
+degli eventi.
 
-Progetto personale che unisce visione artificiale (OpenCV, YOLOv8),
-cybersecurity (cifratura autenticata, HMAC, hash chain) e sviluppo web
-(Flask, Chart.js).
+Progetto personale che combina visione artificiale (OpenCV, YOLOv8),
+cybersecurity (crittografia Fernet, HMAC-SHA256, hash chain) e sviluppo
+web (Flask, Chart.js).
 
-![Dashboard con dati di prova](documents/dashboard.png)
-
-*Dashboard con dati di prova.*
-
-## Come funziona
+## Architettura
 
 ```
 Webcam
-  │  rilevamento del movimento (OpenCV, differenza tra frame)
+  │  motion detection (OpenCV, differenza tra frame)
   ▼
 Verifica persona (YOLOv8)
-  │  scarto degli eventi più brevi di 2 secondi
+  │  filtro durata minima evento
   ▼
-Cifratura autenticata di evento e screenshot (Fernet)
-  │  invio HTTP
+Cifratura autenticata Fernet  (client, src/security/encryptor.py)
+  │  invio HTTP (log + screenshot)
   ▼
-Server Flask
-  │  verifica autenticità, controllo duplicati, hash chain (HMAC-SHA256)
+Server Flask (server/app.py)
+  │  verifica autenticità, decifratura, hash chain, salvataggio
   ▼
-MySQL ──► Dashboard web (verifica di integrità + grafico)
+MySQL (tabella eventi) ──► Dashboard web (Chart.js)
 ```
 
-## Struttura
+## Struttura del progetto
 
 ```
 src/
-  cyber_vision_guard.py   # client: movimento + YOLO + invio degli eventi
-  event_manager.py        # inizio/fine evento e durata minima
-  server_client.py        # invio HTTP al server
+  cyber_vision_guard.py   # entry point client: motion detection + YOLO + invio eventi
+  event_manager.py        # logica inizio/fine evento e durata minima
+  server_client.py        # invio HTTP dei file cifrati al server
   security/
-    chiavi.py             # creazione e lettura delle chiavi
-    encryptor.py          # cifratura (client)
-    decryptor.py          # decifratura e verifica (server)
-    hash_chain.py         # catena di integrità
+    chiavi.py              # creazione e lettura delle chiavi
+    encryptor.py           # cifratura autenticata Fernet (client)
+    decryptor.py            # verifica e decifratura (lato server)
+    hash_chain.py            # catena di hash per l'integrità degli eventi
 server/
-  app.py                  # riceve gli eventi ed espone la dashboard
-  database_manager.py     # query MySQL
-  schema.sql              # creazione di database e tabella
-  templates/, static/     # dashboard
-tests/                    # test automatici
-archive/                  # primo prototipo (solo movimento, senza YOLO)
-documents/                # idea iniziale e diario di sviluppo
+  app.py                  # server Flask: riceve, verifica, salva, espone la dashboard
+  database_manager.py     # connessione e query MySQL
+  schema.sql              # creazione del database e della tabella
+  templates/dashboard.html
+tests/                    # test automatici (pytest)
+archive/                  # prototipo originale (motion detection senza YOLO)
+documents/
+  development_log.md      # diario di sviluppo
+  project_idea.md          # idea iniziale del progetto
 ```
 
-## Installazione
+## Prerequisiti
 
-Servono Python 3.9+, un server MySQL locale e una webcam.
+- Python 3.9+
+- MacBook (o altro dispositivo) con webcam
+- Server MySQL locale in esecuzione
 
-```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+## Setup
 
-mysql -u root -p < server/schema.sql
-cp .env.example .env      # poi inserisci le credenziali MySQL
-```
+1. Clona il repository e crea un ambiente virtuale:
+   ```
+   python3 -m venv venv
+   source venv/bin/activate
+   pip install -r requirements.txt
+   ```
 
-Le chiavi (`keys/`) vengono create al primo utilizzo e il modello
-`yolov8n.pt` viene scaricato da Ultralytics al primo avvio.
+2. Copia `.env.example` in `.env` e inserisci le credenziali del tuo
+   MySQL locale:
+   ```
+   cp .env.example .env
+   ```
+
+3. Crea il database e la tabella `eventi`:
+   ```
+   mysql -u root -p < server/schema.sql
+   ```
+
+Le chiavi (`keys/secret.key` e `keys/chain.key`) vengono generate
+automaticamente al primo utilizzo, non serve crearle a mano.
 
 ## Avvio
 
-In due terminali, dalla cartella del progetto:
+Entrambi i comandi vanno lanciati dalla root del progetto, in due
+terminali separati.
 
-```bash
-python server/app.py                # dashboard: http://127.0.0.1:5000/dashboard
-python src/cyber_vision_guard.py    # webcam; premi q nella finestra per uscire
+Server (riceve gli eventi ed espone la dashboard):
 ```
-
-Per usare un video al posto della webcam:
-
-```bash
-CVG_SOURCE=video.mp4 python src/cyber_vision_guard.py
+python server/app.py
 ```
+Dashboard disponibile su `http://127.0.0.1:5000/dashboard`.
 
-## Test
-
-```bash
-pip install -r requirements-dev.txt
-pytest
+Client (avvia webcam e rilevamento):
 ```
-
-Non richiedono webcam, YOLO o MySQL (il database è simulato). Coprono, tra
-l'altro, dati alterati, chiavi sbagliate, eventi ripetuti, nomi di file
-malevoli e manomissioni della catena e del database.
+python src/cyber_vision_guard.py
+```
+Premi `q` nella finestra video per terminare.
 
 ## Sicurezza
 
-| Minaccia | Contromisura |
-|---|---|
-| Lettura di eventi e immagini salvati | Cifratura Fernet (AES-128-CBC); lo screenshot non viene mai scritto in chiaro su disco |
-| Eventi falsi o modificati inviati al server | Fernet include un HMAC-SHA256: senza la chiave il server rifiuta i dati, prima di salvarli |
-| Immagine sostituita con quella di un altro evento | L'evento cifrato contiene l'impronta SHA256 della sua immagine |
-| Evento valido inviato di nuovo | Ogni evento ha un id casuale; i duplicati vengono rifiutati |
-| Nomi di file malevoli (path traversal) | I nomi ricevuti sono ignorati: il server usa l'id verificato |
-| Modifica degli eventi già registrati | Hash chain con HMAC e chiave separata; ogni riga di MySQL è confrontata con la catena |
+- Ogni evento viene cifrato con Fernet (AES simmetrico) prima di
+  lasciare il client.
+- Fernet include un codice di autenticazione (HMAC-SHA256): il server
+  rifiuta i file alterati o creati senza la chiave.
+- Gli eventi sono concatenati in una hash chain (`server/hash_chain.json`):
+  ogni blocco include l'hash del precedente, calcolato con HMAC-SHA256 e
+  una chiave dedicata, così un'alterazione di un
+  evento passato invalida tutta la catena successiva.
+- Le credenziali MySQL non sono mai hardcoded: vengono lette da `.env`
+  (non versionato).
 
-**Perché HMAC e non un semplice SHA256?** Uno SHA256 può ricalcolarlo
-chiunque: chi modifica un evento può aggiornare anche l'hash. Un HMAC richiede
-una chiave segreta. Non è però una *firma digitale*: client e server
-condividono la stessa chiave, quindi non dimostra quale dei due ha creato il
-dato. Per quello servirebbe una coppia di chiavi, ad esempio Ed25519.
+## Note di sviluppo
 
-### Limiti noti
-
-- Chi ha accesso all'account del computer può leggere le chiavi.
-- La rimozione degli ultimi blocchi della catena, o di righe intere da MySQL,
-  non viene segnalata.
-- La dashboard non ha login: il server ascolta solo su `127.0.0.1` e non va
-  esposto in rete così com'è.
-- Se il server è spento l'evento resta cifrato in `logs/`, ma non viene
-  reinviato automaticamente.
-
-Se usi il sistema dove passano altre persone, informale e rispetta le norme
-sulla privacy.
-
-## Licenza
-
-[AGPL-3.0](LICENSE), la stessa di Ultralytics YOLOv8, da cui il progetto
-dipende. Bootstrap e Chart.js, in `server/static/vendor/`, sono distribuiti con
-licenza MIT.
+Il diario di sviluppo con la cronologia dettagliata dei passi seguiti
+è in [`documents/development_log.md`](documents/development_log.md).
